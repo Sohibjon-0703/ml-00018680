@@ -127,6 +127,23 @@ print("Incidents:    ", incidents.shape)
 print("Mobilisations:", mobilisations.shape)
 """)
 
+md(r"""
+### Duplicate check on the mobilisation table
+Each engine dispatch has a unique `ResourceMobilisationId`. The published files contain some dispatches
+**twice**, inside each file and spread over all months, so this is a source-data issue, not an overlap
+between the two files. Duplicates would count the same engine twice when measuring how busy a station is,
+so they are removed here, before any join or feature is built.
+""")
+
+code(r"""
+n_mob_raw = len(mobilisations)
+print("exact duplicate rows:", mobilisations.duplicated().sum(),
+      "| duplicate ResourceMobilisationId:", mobilisations["ResourceMobilisationId"].duplicated().sum())
+mobilisations = mobilisations.drop_duplicates(subset="ResourceMobilisationId", keep="first").reset_index(drop=True)
+n_mob_dups = n_mob_raw - len(mobilisations)
+print(f"removed {n_mob_dups:,} duplicate dispatches -> {len(mobilisations):,} rows")
+""")
+
 code(r"""
 incidents.head(3).T
 """)
@@ -354,6 +371,7 @@ md(r"""
 
 | Step | Problem | Treatment | Justification |
 |---|---|---|---|
+| 0 | Duplicate engine dispatches in the mobilisation table | Dropped in Section A | Would double-count busy engines |
 | 1 | Rows with no attendance time | Drop | No label exists. Imputing a target would invent the answer. |
 | 2 | Attendance < 30 s | Drop | Physically implausible (call → mobilise → drive). Recording error. |
 | 3 | Incident times are **UK local time**, mobilisation times are **GMT** | Convert incident call time to UTC | Without this, workload features would be shifted by one hour from April to October (verified below). |
@@ -362,7 +380,9 @@ md(r"""
 """)
 
 code(r"""
-prep_steps = [{"step": "Joined incidents (+ aggregated mobilisations)", "rows_removed": 0, "rows_after": len(df)}]
+prep_steps = [{"step": f"Mobilisation table: removed {n_mob_dups:,} duplicate dispatches (same ResourceMobilisationId)",
+               "rows_removed": 0, "rows_after": len(df)},
+              {"step": "Joined incidents (+ aggregated mobilisations)", "rows_removed": 0, "rows_after": len(df)}]
 n0 = len(df)
 df = df.dropna(subset=["FirstPumpArriving_AttendanceTime"])
 print(f"1) dropped {n0 - len(df):,} rows without attendance time")
@@ -509,6 +529,9 @@ fast = tr[tr["FirstPumpArriving_AttendanceTime"] <= tr.groupby("FirstPumpArrivin
 stations = (fast.assign(st=fast["FirstPumpArriving_DeployedFromStation"].str.strip().str.lower())
                 .groupby("st")[["easting_km", "northing_km"]].median())
 print("estimated station locations:", len(stations))
+lfb_grounds = set(df["home_station"])
+print("stations outside the LFB station grounds (neighbouring fire services covering border incidents):",
+      sorted(set(stations.index) - lfb_grounds))
 
 S = stations.values
 P = df[["easting_km", "northing_km"]].values
@@ -723,13 +746,14 @@ md(r"""
 **Interpretation of the results table.**
 * All three models clearly beat the baseline. The baseline has ROC-AUC 0.5 and PR-AUC 0.363, which equals
   the late rate in 2026.
-* **LightGBM is best on every ranking metric**: ROC-AUC 0.791, PR-AUC 0.697, F1 0.649. Random Forest is
-  close behind (0.784 / 0.690). Logistic Regression is clearly weaker (0.771 / 0.656). The gap between the
+* **LightGBM is best on every ranking metric**: ROC-AUC 0.790, PR-AUC 0.697, F1 0.648. Random Forest is
+  close behind (0.784 / 0.689). Logistic Regression is clearly weaker (0.771 / 0.657). The gap between the
   linear and the tree models shows that **non-linear effects and interactions** matter (for example, distance
   matters more when the local station is busy), but most of the signal is already captured additively.
-* At its chosen threshold, LightGBM flags **72% of late incidents** (recall) with precision 0.59, so about
-  6 in 10 alerts are real. It correctly leaves 72% of on-time incidents unflagged (TNR).
-* Accuracy (0.717) is only 8 points above always predicting "on time" (0.637), which is why accuracy is not
+* At its chosen threshold (0.30), LightGBM flags **73% of late incidents** (recall) with precision 0.58,
+  so about 6 in 10 alerts are real. It correctly leaves 70% of on-time incidents unflagged (TNR).
+  Precision can be raised by choosing a higher threshold, at the cost of recall.
+* Accuracy (0.713) is only 8 points above always predicting "on time" (0.637), which is why accuracy is not
   used to choose between models.
 * Cross-validated ROC-AUC during tuning (0.78) is close to the test score (0.79), so there is **no sign of
   overfitting**. The test period has a higher late rate than training (36.3% vs 32.7%), a mild shift in

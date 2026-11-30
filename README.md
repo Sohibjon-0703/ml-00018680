@@ -37,6 +37,7 @@ The model and its explanations help planners see where and when the target is at
 1. **Load and join:** incident records plus mobilisation records (two files concatenated), aggregated and joined on `IncidentNumber`.
 2. **EDA:** summary statistics, missing values, target distribution, late rate by time, borough and property type, a map, and correlation matrices.
 3. **Cleaning:**
+   - remove 3,253 duplicate engine dispatches from the mobilisation table
    - remove unlabelled and implausible attendance times
    - **correct a time-zone mismatch** (incident times are UK local time, mobilisation times are GMT)
    - fill missing categories
@@ -57,9 +58,9 @@ Held-out test set: 117,793 incidents from January to October 2026. Models were t
 | Model | ROC-AUC | PR-AUC | Recall | TNR | Precision | F1 |
 |-------|---------|--------|--------|-----|-----------|----|
 | Baseline (majority) | 0.500 | 0.363 | 0.000 | 1.000 | 0.000 | 0.000 |
-| Logistic Regression | 0.771 | 0.656 | 0.731 | 0.675 | 0.561 | 0.635 |
-| Random Forest | 0.784 | 0.690 | 0.705 | 0.723 | 0.592 | 0.644 |
-| **LightGBM (final)** | **0.791** | **0.697** | 0.721 | 0.715 | 0.590 | **0.649** |
+| Logistic Regression | 0.771 | 0.657 | 0.723 | 0.685 | 0.566 | 0.635 |
+| Random Forest | 0.784 | 0.689 | 0.721 | 0.705 | 0.582 | 0.644 |
+| **LightGBM (final)** | **0.790** | **0.697** | 0.729 | 0.704 | 0.584 | **0.648** |
 
 The strongest predictors are **home-station workload at the time of the call** and **distance to the nearest and home stations**, followed by time of day.
 
