@@ -8,7 +8,7 @@ Westminster International University in Tashkent, 2026–2027
 | **Student ID** | 00018680 |
 | **Module leader** | Ruslan Isaev |
 | **Submission deadline** | 4 December 2026 |
-| **Streamlit app** | _TBD (deployed link)_ |
+| **Streamlit app** | https://ml-00018680-yhm4dukfumf53ftmf2migr.streamlit.app/ |
 
 ## Overview
 
