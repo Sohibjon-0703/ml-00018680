@@ -76,7 +76,6 @@ ml-00018680/
 ├── notebooks/
 │   └── MLDA_CW1_00018680.ipynb
 ├── reports/figures/          # Figures exported by the notebook
-├── scripts/build_notebook.py # Source that generates the notebook
 ├── pyproject.toml / uv.lock  # Dependencies with exact locked versions
 ├── requirements.txt          # Exported from uv.lock
 └── README.md
